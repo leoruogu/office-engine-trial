@@ -3,7 +3,7 @@
 // classes are tables of function pointers; the indexes follow include/LibreOfficeKit/LibreOfficeKit.h of the
 // 26.8 source tree this engine was built from (wasm32: size_t and pointers are 4 bytes).
 const KIT = { documentLoad: 1, getError: 2, getVersionInfo: 9 };
-const DOC = { destroy: 0, saveAs: 1, getDocumentType: 2, getParts: 3, setPart: 6, paintTile: 9, getTileMode: 10, getDocumentSize: 11, initializeForRendering: 12, postKeyEvent: 14, postMouseEvent: 15, postUnoCommand: 16 };
+const DOC = { destroy: 0, saveAs: 1, getDocumentType: 2, getParts: 3, getPart: 5, setPart: 6, paintTile: 9, getTileMode: 10, getDocumentSize: 11, initializeForRendering: 12, postKeyEvent: 14, postMouseEvent: 15, postUnoCommand: 16 };
 const KEY = { Enter: 1280, Escape: 1281, Tab: 1282, Backspace: 1283, Delete: 1286, ArrowDown: 1024, ArrowUp: 1025, ArrowLeft: 1026, ArrowRight: 1027, Home: 1028, End: 1029 };
 const SHIFT = 0x1000;
 const enc = new TextEncoder();
@@ -83,6 +83,9 @@ window.lok = {
     lok.call(lok.doc, DOC.postKeyEvent, 0, ch, code);
     lok.call(lok.doc, DOC.postKeyEvent, 1, ch, code);
     return true;
+  },
+  part() {
+    return lok.call(lok.doc, DOC.getPart);
   },
   uno(cmd) {
     const p = lok.cstr(cmd);

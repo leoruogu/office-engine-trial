@@ -87,12 +87,17 @@ app.whenReady().then(async () => {
       await key('Enter')
     })
     await run('roadmap.pptx', async () => {
-      await key('Tab')
-      await key('Enter')
-      await key('End')
+      await wait(1500)
+      const parts = [await js('lok.part()')]
+      for (const k of ['Tab', 'Enter', 'End']) {
+        await key(k)
+        await wait(300)
+        parts.push(`${k}:${await js('lok.part()')}`)
+      }
       await type(' (edited)')
       await key('Escape')
       await key('Escape')
+      log('slide after each key', parts.join(' '))
     })
     log('errors', await js('JSON.stringify(lw.errors)'))
     report.ok = true

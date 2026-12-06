@@ -32,6 +32,9 @@ jobs:
           node lowa/scripts/inspect.cjs out > out/inspect.txt 2>&1 || true
           cat out/inspect.txt
           cat out/lowa-report.json || true
+          for want in '"Bold through the kit. " -> not bold' 'B7 B2\*2 cached 82400' '"Typed in A7" kept: true' 'Q1 (edited)'; do
+            grep -q "$want" out/inspect.txt || { echo "MISSING in the saved files: $want"; rc=1; }
+          done
           exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
