@@ -1,0 +1,74 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Office engine trial</title>
+<style>
+body{margin:0;background:radial-gradient(ellipse at 50% 30%,#0E1322 0%,#06070C 78%);color:rgba(220,228,255,.85);font:12px Inter,system-ui,sans-serif}
+.bar{display:flex;align-items:center;gap:6px;height:44px;padding:0 18px;background:rgba(9,11,18,.92);box-shadow:inset 0 -1px 0 rgba(220,228,255,.1)}
+.kind{font-size:9px;font-weight:600;padding:1px 4px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(156,134,255,.7);color:#fff}
+.name{font-weight:500;color:#fff;margin-right:14px}
+button{font:inherit;color:rgba(220,228,255,.85);background:transparent;border:0;border-radius:6px;min-width:26px;height:24px;box-shadow:inset 0 0 0 1px rgba(220,228,255,.16)}
+button.on{background:rgba(156,134,255,.2);box-shadow:inset 0 0 0 1px rgba(156,134,255,.7);color:#fff}
+.flex{flex:1}.state{color:rgba(220,228,255,.55)}
+.stage{display:flex;justify-content:center;padding:18px 0}
+#qtcanvas{border:0;padding:0;background:#fff;visibility:hidden}
+</style></head>
+<body>
+<div class="bar"><span class="kind" id="kind">—</span><span class="name" id="name">Starting the engine</span>
+<button id="Bold"><b>B</b></button><button id="Italic"><i>I</i></button><button id="Underline"><u>U</u></button>
+<span class="flex"></span><span class="state" id="state">Loading</span><button id="save" style="padding:0 10px">Save</button></div>
+<div class="stage"><canvas id="qtcanvas" contenteditable="true" oncontextmenu="event.preventDefault()" onkeydown="event.preventDefault()" style="width:1100px;height:760px"></canvas></div>
+<script>
+'use strict';
+const canvas = document.getElementById('qtcanvas');
+const stateEl = document.getElementById('state');
+window.ztState = { thread: false, opened: null, openMs: null, fmt: {}, stored: null, saved: null, errors: [], t0: performance.now(), threadMs: null };
+var Module = {
+  canvas,
+  uno_scripts: ['./zeta.js', './office_thread.js'],
+  locateFile: (p, prefix) => (prefix || '') + p,
+};
+let port = null;
+window.zt = {
+  async put(name) {
+    const buf = new Uint8Array(await (await fetch('/docs/' + name)).arrayBuffer());
+    try { FS.mkdir('/tmp/office/'); } catch (e) {}
+    FS.writeFile('/tmp/office/' + name, buf);
+    return buf.length;
+  },
+  async open(name) {
+    ztState.opened = null;
+    document.getElementById('name').textContent = name;
+    document.getElementById('kind').textContent = { docx: 'DOC', xlsx: 'XLS', pptx: 'PPT' }[name.split('.').pop()] || '—';
+    await zt.put(name);
+    port.postMessage({ cmd: 'open', filename: name });
+  },
+  toggle(id) { port.postMessage({ cmd: 'toggle', id }); canvas.focus(); },
+  save(name) { ztState.stored = null; ztState.saved = null; stateEl.textContent = 'Saving'; port.postMessage({ cmd: 'save', filename: name }); },
+};
+for (const id of ['Bold', 'Italic', 'Underline']) document.getElementById(id).onclick = () => zt.toggle(id);
+document.getElementById('save').onclick = () => zt.save(document.getElementById('name').textContent);
+const s = document.createElement('script');
+s.src = 'soffice.js';
+s.onload = () => {
+  Module.uno_main.then((p) => {
+    port = p;
+    port.onmessage = async (e) => {
+      const m = e.data;
+      if (m.cmd === 'thread_ready') { ztState.thread = true; ztState.threadMs = Math.round(performance.now() - ztState.t0); stateEl.textContent = 'Ready'; }
+      else if (m.cmd === 'opened') {
+        window.dispatchEvent(new Event('resize'));
+        setTimeout(() => { canvas.style.visibility = 'visible'; canvas.focus(); ztState.opened = m.filename; ztState.openMs = m.ms; stateEl.textContent = 'Yours'; }, 1200);
+      }
+      else if (m.cmd === 'format') { ztState.fmt[m.id] = m.state; document.getElementById(m.id).classList.toggle('on', m.state); }
+      else if (m.cmd === 'stored') {
+        ztState.stored = m;
+        const bytes = FS.readFile('/tmp/office/' + m.filename);
+        const r = await (await fetch('/save?name=zeta-' + m.filename, { method: 'POST', body: bytes })).json();
+        ztState.saved = r; stateEl.textContent = 'Saved';
+      }
+      else if (m.cmd === 'error') { ztState.errors.push(m.message); stateEl.textContent = 'Error'; }
+    };
+  });
+};
+document.body.appendChild(s);
+</script>
+</body></html>
