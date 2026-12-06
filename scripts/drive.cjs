@@ -8,6 +8,8 @@ const path = require('path')
 const [out, url] = process.argv.slice(-2)
 // ZT_GL=swiftshader draws WebGL in software, for a machine with no GPU (a CI runner's VM).
 if (process.env.ZT_GL) {
+  app.commandLine.appendSwitch('ignore-gpu-blocklist')
+  app.commandLine.appendSwitch('use-gl', 'angle')
   app.commandLine.appendSwitch('use-angle', process.env.ZT_GL)
   app.commandLine.appendSwitch('enable-unsafe-swiftshader')
 }
@@ -59,6 +61,8 @@ app.whenReady().then(async () => {
     const t0 = Date.now()
     await win.loadURL(url)
     log('isolated', await js('crossOriginIsolated'))
+    log('gpu status', JSON.stringify(app.getGPUFeatureStatus()))
+    log('gpu', JSON.stringify(((await app.getGPUInfo('basic')) || {}).gpuDevice || null))
     log('webgl', await js(`(() => { const c = document.createElement('canvas'); const g = c.getContext('webgl2') || c.getContext('webgl'); if (!g) return 'none'; const x = g.getExtension('WEBGL_debug_renderer_info'); return x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER) })()`))
     await until('window.ztState && ztState.thread', 90000, 'engine start')
     log('engine ready in', Date.now() - t0, 'ms; page says', await js('ztState.threadMs'), 'ms; memory', mem(), 'MB')
