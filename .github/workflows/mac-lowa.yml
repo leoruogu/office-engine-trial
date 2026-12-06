@@ -1,0 +1,43 @@
+name: LibreOffice without Qt on macOS
+on:
+  push:
+    paths:
+      - 'lowa/**'
+      - '.github/workflows/mac-lowa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm i --no-save --no-audit --no-fund electron@44.10.2
+      - run: node lowa/scripts/unpack.cjs
+      - name: Drive the page
+        run: |
+          mkdir -p out
+          sw_vers; uname -m
+          node scripts/serve.cjs lowa/web out 47398 > out/serve.log 2>&1 &
+          sleep 2
+          rc=0; npx electron lowa/scripts/drive.cjs "$PWD/out/lowa" http://127.0.0.1:47398/ > out/electron.log 2>&1 || rc=$?
+          node lowa/scripts/inspect.cjs out > out/inspect.txt 2>&1 || true
+          cat out/inspect.txt
+          cat out/lowa-report.json || true
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lowa-${{ matrix.os }}
+          path: |
+            out/lowa-*
+            out/*.log
+            out/inspect.txt

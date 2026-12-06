@@ -1,0 +1,16 @@
+--host=wasm32-local-emscripten
+--disable-gui
+--disable-gen
+--disable-scripting
+--disable-debug
+--enable-sal-log
+--disable-crashdump
+--disable-pdfimport
+--without-java
+--without-help
+--with-package-format=emscripten
+--with-wasm-module=calc impress writer
+--with-external-tar=/home/tester/lowa/tarballs
+--enable-ccache
+--with-build-platform-configure-options=--enable-ccache
+--disable-emscripten-proxy-to-pthread

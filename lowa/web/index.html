@@ -1,0 +1,90 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Office engine trial, no Qt</title>
+<style>
+body{margin:0;background:radial-gradient(ellipse at 50% 30%,#0E1322 0%,#06070C 78%);color:rgba(220,228,255,.85);font:12px Inter,system-ui,sans-serif}
+.bar{display:flex;align-items:center;gap:6px;height:44px;padding:0 18px;background:rgba(9,11,18,.92);box-shadow:inset 0 -1px 0 rgba(220,228,255,.1)}
+.kind{font-size:9px;font-weight:600;padding:1px 4px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(156,134,255,.7);color:#fff}
+.name{font-weight:500;color:#fff;margin-right:14px}
+button{font:inherit;color:rgba(220,228,255,.85);background:transparent;border:0;border-radius:6px;min-width:26px;height:24px;box-shadow:inset 0 0 0 1px rgba(220,228,255,.16)}
+.flex{flex:1}.state{color:rgba(220,228,255,.55)}
+.stage{display:flex;justify-content:center;padding:18px 0}
+#page{background:#fff;outline:none;box-shadow:0 0 0 1px rgba(220,228,255,.12)}
+#page:focus{box-shadow:0 0 0 1px rgba(156,134,255,.7)}
+</style></head>
+<body>
+<div class="bar"><span class="kind" id="kind">—</span><span class="name" id="name">Starting the engine</span>
+<button id="Bold"><b>B</b></button><button id="Italic"><i>I</i></button><button id="Underline"><u>U</u></button>
+<span class="flex"></span><span class="state" id="state">Loading</span><button id="save" style="padding:0 10px">Save</button></div>
+<div class="stage"><canvas id="page" tabindex="0" width="1100" height="760"></canvas></div>
+<script src="lok.js"></script>
+<script>
+'use strict';
+const canvas = document.getElementById('page');
+const stateEl = document.getElementById('state');
+window.lw = { ready: false, start: null, opened: null, open: null, saved: null, errors: [], log: [], keys: 0, paints: [], t0: performance.now() };
+const FORMAT = { docx: 'docx', xlsx: 'xlsx', pptx: 'pptx' };
+let view = null;
+let dirty = 0;
+function region(name, size) {
+  const ext = name.split('.').pop();
+  const ratio = canvas.height / canvas.width;
+  if (ext === 'xlsx') return { x: 0, y: 0, w: 15000, h: Math.round(15000 * ratio) };
+  return { x: 0, y: 0, w: size.w, h: Math.round(size.w * ratio) };
+}
+function repaint() {
+  if (!view) return;
+  lw.paints.push(lok.paint(canvas, view));
+}
+setInterval(() => { if (dirty && performance.now() - dirty > 250) { dirty = 0; repaint(); } }, 100);
+window.lwo = {
+  async open(name) {
+    lw.opened = null;
+    document.getElementById('name').textContent = name;
+    document.getElementById('kind').textContent = { docx: 'DOC', xlsx: 'XLS', pptx: 'PPT' }[name.split('.').pop()] || '—';
+    const buf = new Uint8Array(await (await fetch('/docs/' + name)).arrayBuffer());
+    try { FS.mkdir('/tmp/office'); } catch (e) {}
+    FS.writeFile('/tmp/office/' + name, buf);
+    try {
+      lw.open = lok.load('/tmp/office/' + name);
+      lw.open.size = lok.size();
+      view = region(name, lw.open.size);
+      repaint();
+      lw.opened = name;
+      stateEl.textContent = 'Yours';
+      canvas.focus();
+    } catch (e) { lw.errors.push(String(e && e.message || e)); stateEl.textContent = 'Error'; }
+  },
+  toggle(id) { lok.uno('.uno:' + id); dirty = performance.now(); canvas.focus(); },
+  save(name) {
+    lw.saved = null;
+    stateEl.textContent = 'Saving';
+    const path = '/tmp/office/saved-' + name;
+    try {
+      const r = lok.saveAs(path, FORMAT[name.split('.').pop()]);
+      const bytes = FS.readFile(path);
+      fetch('/save?name=lowa-' + name, { method: 'POST', body: bytes }).then((x) => x.json()).then((j) => { lw.saved = { ...j, ok: r.ok, ms: r.ms }; stateEl.textContent = 'Saved'; });
+    } catch (e) { lw.errors.push('save: ' + String(e && e.message || e)); stateEl.textContent = 'Error'; }
+  },
+};
+canvas.addEventListener('keydown', (e) => {
+  if (!view) return;
+  if (lok.key(e)) { e.preventDefault(); lw.keys++; dirty = performance.now(); }
+});
+for (const id of ['Bold', 'Italic', 'Underline']) document.getElementById(id).onclick = () => lwo.toggle(id);
+document.getElementById('save').onclick = () => lwo.save(document.getElementById('name').textContent);
+var Module = {
+  noInitialRun: true,
+  locateFile: (p, prefix) => (prefix || '') + p,
+  printErr: (t) => { if (lw.log.length < 400) lw.log.push(String(t).slice(0, 300)); },
+  onRuntimeInitialized() {
+    setTimeout(() => {
+      try { lw.start = lok.start(); lw.ready = true; stateEl.textContent = 'Ready'; }
+      catch (e) { lw.errors.push('start: ' + String(e && e.message || e)); stateEl.textContent = 'Error'; }
+    }, 0);
+  },
+};
+const s = document.createElement('script');
+s.src = 'soffice.js';
+document.body.appendChild(s);
+</script>
+</body></html>
