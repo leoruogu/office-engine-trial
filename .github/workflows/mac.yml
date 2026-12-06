@@ -9,8 +9,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-15-intel]
+        include:
+          - os: macos-latest
+            gl: ''
+          - os: macos-15-intel
+            gl: ''
+          - os: macos-15-intel
+            gl: swiftshader
     runs-on: ${{ matrix.os }}
+    env:
+      ZT_GL: ${{ matrix.gl }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -35,7 +43,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: result-${{ matrix.os }}
+          name: result-${{ matrix.os }}-${{ matrix.gl || 'gpu' }}
           path: |
             out/zeta-*
             out/*.log

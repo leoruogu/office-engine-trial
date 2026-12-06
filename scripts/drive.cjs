@@ -6,6 +6,11 @@ const path = require('path')
 
 // The last two arguments: on Linux Electron keeps its Chromium switches in process.argv.
 const [out, url] = process.argv.slice(-2)
+// ZT_GL=swiftshader draws WebGL in software, for a machine with no GPU (a CI runner's VM).
+if (process.env.ZT_GL) {
+  app.commandLine.appendSwitch('use-angle', process.env.ZT_GL)
+  app.commandLine.appendSwitch('enable-unsafe-swiftshader')
+}
 app.setPath('userData', path.join(path.dirname(out), '.zeta-profile'))
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const report = { ok: false, steps: [] }
@@ -54,6 +59,7 @@ app.whenReady().then(async () => {
     const t0 = Date.now()
     await win.loadURL(url)
     log('isolated', await js('crossOriginIsolated'))
+    log('webgl', await js(`(() => { const c = document.createElement('canvas'); const g = c.getContext('webgl2') || c.getContext('webgl'); if (!g) return 'none'; const x = g.getExtension('WEBGL_debug_renderer_info'); return x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER) })()`))
     await until('window.ztState && ztState.thread', 90000, 'engine start')
     log('engine ready in', Date.now() - t0, 'ms; page says', await js('ztState.threadMs'), 'ms; memory', mem(), 'MB')
 
