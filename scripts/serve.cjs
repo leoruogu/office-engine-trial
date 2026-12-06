@@ -5,6 +5,7 @@ const fs = require('fs')
 const path = require('path')
 
 const [root, out, port] = process.argv.slice(2)
+const ROOT = path.resolve(root)
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.wasm': 'application/wasm', '.data': 'application/octet-stream', '.metadata': 'application/json', '.docx': 'application/octet-stream', '.xlsx': 'application/octet-stream', '.pptx': 'application/octet-stream' }
 const ISOLATE = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Resource-Policy': 'same-origin', 'Cache-Control': 'no-store' }
 
@@ -24,12 +25,12 @@ http
       })
       return
     }
-    const file = path.join(root, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname))
-    if (!file.startsWith(path.resolve(root)) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    const file = path.join(ROOT, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname))
+    if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
       res.writeHead(404, ISOLATE)
       return res.end('no')
     }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', ...ISOLATE })
     fs.createReadStream(file).pipe(res)
   })
-  .listen(Number(port), '127.0.0.1', () => console.log('serving', root, 'on', port))
+  .listen(Number(port), '127.0.0.1', () => console.log('serving', ROOT, 'on', port))

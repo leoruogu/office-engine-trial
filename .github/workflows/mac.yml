@@ -26,10 +26,12 @@ jobs:
           sw_vers; uname -m
           node scripts/serve.cjs web out 47394 > out/serve.log 2>&1 &
           sleep 2
-          npx electron scripts/drive.cjs "$PWD/out/zeta" http://127.0.0.1:47394/ > out/electron.log 2>&1 || echo "electron exit $?"
+          rc=0; npx electron scripts/drive.cjs "$PWD/out/zeta" http://127.0.0.1:47394/ > out/electron.log 2>&1 || rc=$?
           node scripts/inspect.cjs out > out/inspect.txt 2>&1 || true
           cat out/inspect.txt
           cat out/zeta-report.json || true
+          head -40 out/serve.log
+          exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
         with:

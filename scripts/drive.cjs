@@ -8,7 +8,7 @@ const path = require('path')
 const [out, url] = process.argv.slice(-2)
 app.setPath('userData', path.join(path.dirname(out), '.zeta-profile'))
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
-const report = { steps: [] }
+const report = { ok: false, steps: [] }
 const log = (...a) => {
   console.log(...a)
   report.steps.push(a.join(' '))
@@ -95,6 +95,7 @@ app.whenReady().then(async () => {
       await key('Escape')
     })
     log('errors', JSON.stringify(await js('ztState.errors')))
+    report.ok = true
   } catch (e) {
     log('FAILED', e.message)
     try {
@@ -105,5 +106,5 @@ app.whenReady().then(async () => {
     }
   }
   fs.writeFileSync(`${out}-report.json`, JSON.stringify(report, null, 1))
-  app.quit()
+  app.exit(report.ok ? 0 : 1)
 })
